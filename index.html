@@ -88,6 +88,8 @@ main{max-width:760px;margin:0 auto;padding:10px}
 body.editing [data-p]{background:var(--bg);outline:1px dashed #3c4a40;padding:2px 6px;display:block;min-height:1.4em;margin:2px 0}
 .edit-only{display:none!important}
 body.editing .edit-only{display:revert!important}
+body.editing .kv.edit-only{display:grid!important}
+body.editing .row.edit-only{display:flex!important}
 body.editing .view-only{display:none!important}
 .status{font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;text-transform:uppercase}
 .status.alive{background:#1f3a24;color:#a8e59a} .status.dead{background:#4a1f1e;color:#f0a8a5}
@@ -158,7 +160,7 @@ input.mini{width:60px;text-align:center}
 // =============== default sheet ===============
 const DEFAULT = {
   name:'Leylin Nelaeros', sub:'Lv 6 Warlock (Fiend) · High Elf',
-  hp:25, hpBase:57, temp:0, ac:16, hd:{cur:6, max:6, die:'d8'}, bardic:false, bardicDie:'', insp:0, cor:32, ebBase:7,
+  hp:25, level:6, hpExtra:0, temp:0, ac:16, hd:{cur:6, max:6, die:'d8'}, bardic:false, bardicDie:'', insp:0, cor:32, ebBase:7,
   stats:{pb:3, init:2, speed:'30 ft', pp:12, dc:17, atk:9},
   ds:{s:0,f:0},
   skin:{hp:20, max:20, dead:false},
@@ -219,7 +221,7 @@ const KEY = 'leylin.v2';
 let S;
 function load(){
   try{ const raw = localStorage.getItem(KEY); if (raw) return merge(structuredClone(DEFAULT), JSON.parse(raw)); }catch(e){}
-  const s = structuredClone(DEFAULT); s.ver = 4;
+  const s = structuredClone(DEFAULT); s.ver = 5;
   try{ // carry over from the first version of the page
     const old = JSON.parse(localStorage.getItem('leylin')||'null');
     if (old){ ['hp','temp','cor','notes'].forEach(k=>{ if(old[k]!=null) s[k]=old[k]; });
@@ -229,6 +231,11 @@ function load(){
   return s;
 }
 function merge(base, saved){ for (const k in saved){ base[k] = (saved[k] && typeof saved[k]==='object' && !Array.isArray(saved[k]) && base[k] && typeof base[k]==='object' && !Array.isArray(base[k])) ? merge(base[k], saved[k]) : saved[k]; } return base; }
+// Max HP from the rules: full hit die + Con at level 1, then average die + Con per level after.
+const dieSize = () => parseInt(String(S.hd && S.hd.die || 'd8').replace(/\D/g,'')) || 8;
+const conMod = () => { const c = S.abilities.find(a=>a.n==='CON'); return Math.floor(((+(c&&c.score)||10)-10)/2); };
+const conHP = () => { const d=dieSize(), c=conMod(), lv=Math.max(1,+S.level||1); return d + c + (lv-1)*(d/2+1+c); };
+const baseHP = () => conHP() + (+S.hpExtra||0);
 S = load();
 // v2 → v3: Charisma 20 → 22 (+6). Only touches values still at the old defaults.
 if (!S.ver || S.ver < 3){
@@ -247,6 +254,11 @@ if (S.ver < 4){
   if (i>=0){ S.hd.cur = +S.resources[i].cur||0; S.hd.max = +S.resources[i].max||6; S.resources.splice(i,1); }
   S.ver = 4; localStorage.setItem(KEY, JSON.stringify(S));
 }
+// v4 → v5: max HP is now worked out from Constitution, level and hit die
+if (S.ver < 5){
+  if ('hpBase' in S){ S.hpExtra = (+S.hpBase||0) - conHP(); delete S.hpBase; }
+  S.ver = 5; localStorage.setItem(KEY, JSON.stringify(S));
+}
 const saveNow = () => localStorage.setItem(KEY, JSON.stringify(S));
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
 window.addEventListener('pagehide', saveNow);
@@ -256,7 +268,7 @@ let editing = false;
 
 const get = p => p.split('.').reduce((o,k)=>o==null?undefined:o[k], S);
 const set = (p,v) => { const ks=p.split('.'); const last=ks.pop(); ks.reduce((o,k)=>o[k],S)[last]=v; save(); };
-const maxHP = () => Math.max(0, (+S.hpBase||0) - (+S.cor||0));
+const maxHP = () => Math.max(0, baseHP() - (+S.cor||0));
 const ebMod = () => (+S.ebBase||0) + Math.floor((+S.cor||0)/2);
 const mod = s => Math.floor(((+s||0)-10)/2);
 const sgn = n => (n>=0?'+':'−')+Math.abs(n);
@@ -285,6 +297,12 @@ combat: () => `
     <h2>Hit points</h2>
     <div class="row" style="justify-content:center">
       ${N('hp','big')}<span style="font-size:28px" class="muted">/ <span data-d="max"></span></span>
+    </div>
+    <div class="sm-t muted" style="text-align:center;margin-top:4px" data-d="hpBreak"></div>
+    <div class="kv edit-only" style="margin-top:8px">
+      <div class="cell"><span class="k">Level</span>${N('level')}</div>
+      <div class="cell"><span class="k">Extra max HP</span>${N('hpExtra')}</div>
+      <div class="cell"><span class="k">Hit die</span>${F('hd.die')}</div>
     </div>
     <div class="steps">${step('hp',-5)}${step('hp',-1)}${step('hp',1)}${step('hp',5)}</div>
     <div class="row" style="margin-top:14px">
@@ -326,7 +344,6 @@ combat: () => `
     </div>
     <div class="sm-t muted" style="margin-top:8px">Every 2 stacks: +1 Eldritch Blast damage per beam, −2 max HP.</div>
     <div class="kv edit-only" style="margin-top:8px">
-      <div class="cell"><span class="k">Base max HP</span>${N('hpBase')}</div>
       <div class="cell"><span class="k">EB base mod</span>${N('ebBase')}</div>
     </div>
   </div>
@@ -517,12 +534,12 @@ function updateDerived(){
   const D = {
     hpTop: `${S.hp}/${mx}`, temp: S.temp||0, ac: S.ac, cor: S.cor,
     skinTop: S.skin.dead ? 'dead' : `${S.skin.hp}/${S.skin.max}`, skinMax: S.skin.max,
-    max: mx, eb: '+'+ebMod(), corLoss: '−'+(+S.cor||0), hdTxt: `${S.hd.cur}/${S.hd.max} left`,
+    max: mx, hpBreak: `${baseHP()} base (${S.hd.die||'d8'} hit die, Con ${sgn(conMod())}, level ${S.level}${+S.hpExtra?`, ${sgn(+S.hpExtra)} extra`:''}) − ${+S.cor||0} corruption`, eb: '+'+ebMod(), corLoss: '−'+(+S.cor||0), hdTxt: `${S.hd.cur}/${S.hd.max} left`,
   };
   S.abilities.forEach((a,i)=>{ const m=mod(a.score); D['mod.'+i]=sgn(m); D['save.'+i]=sgn(m+(a.p?(+S.stats.pb||0):0)); });
   document.querySelectorAll('[data-d]').forEach(el=>{
     const k = el.dataset.d;
-    if (k==='corMeter') el.style.width = Math.min(100,(S.cor/(S.hpBase||1))*100)+'%';
+    if (k==='corMeter') el.style.width = Math.min(100,(S.cor/(baseHP()||1))*100)+'%';
     else if (k in D) el.textContent = D[k];
   });
   const hpEl = document.querySelector('.chip [data-d=hpTop]');
@@ -536,7 +553,7 @@ document.addEventListener('input', e=>{
   const t = e.target;
   if (t.dataset.p){ set(t.dataset.p, t.innerText.replace(/\n$/,'')); updateDerived(); }
   else if (t.dataset.n){ if (t.value==='') return; set(t.dataset.n, +t.value); if (t.dataset.n==='cor' && S.hp>maxHP()) S.hp=maxHP(); updateDerived(); }
-  else if (t.dataset.f){ set(t.dataset.f, t.value); if (t.tagName==='TEXTAREA') grow(t); }
+  else if (t.dataset.f){ set(t.dataset.f, t.value); if (t.tagName==='TEXTAREA') grow(t); updateDerived(); }
 });
 document.addEventListener('change', e=>{
   const t = e.target;
@@ -625,7 +642,7 @@ function act(a, b){
     }
     case 'import': { const f=document.getElementById('importFile'); f.onchange=()=>{ const file=f.files[0]; if(!file) return;
         file.text().then(t=>{ try{ S=merge(structuredClone(DEFAULT), JSON.parse(t)); saveNow(); render(); toast('Backup imported'); }catch(err){ toast('That file is not a valid backup'); } }); }; f.click(); break; }
-    case 'reset': if(confirm('Reset the whole sheet to the starting version? Export a backup first if unsure.')){ S=structuredClone(DEFAULT); S.ver=4; saveNow(); render(); } break;
+    case 'reset': if(confirm('Reset the whole sheet to the starting version? Export a backup first if unsure.')){ S=structuredClone(DEFAULT); S.ver=5; saveNow(); render(); } break;
   }
 }
 function alive(){ if (S.skin.dead){ toast('The Second Skin is dead'); return false; } return true; }
