@@ -481,7 +481,7 @@ const SKIN_ACTIONS = [
     desc:`Each creature of your choice: Con save DC ${DC}, 3d6 necrotic on a fail, half on a success. Nonmagical vegetation withers.`,
     btns:[ ['Cast (+3)', ()=>{ if(!skinNeedsAlive())return; setCor(S.cor+3,'(Wither)'); const t=dmg('3d6','Wither necrotic'); log(`<span class="muted">Con save DC ${DC} — half on success: ${Math.floor(t/2)}</span>`); }] ] },
   { name:'Bloom', tag:'60 ft · one creature you can see (or yourself) · V', cost:'−5', minus:true,
-    desc:`Ethereal vines entangle the target; it regains 2d4+${PB} HP (and 3 corruption stacks — see note).`,
+    desc:`Ethereal vines entangle the target; it regains 2d4+${PB} HP.`,
     btns:[ ['On Leylin', ()=>{ if(!skinNeedsAlive())return; setCor(S.cor-5,'(Bloom)'); healLeylin(rollExpr(`2d4+${PB}`).total,'Bloom'); }],
            ['On Skin',   ()=>{ if(!skinNeedsAlive())return; setCor(S.cor-5,'(Bloom)'); healSkin(rollExpr(`2d4+${PB}`).total,'Bloom'); }],
            ['On ally',   ()=>{ if(!skinNeedsAlive())return; setCor(S.cor-5,'(Bloom)'); dmg(`2d4+${PB}`,'Bloom heal (ally)'); }] ] },
@@ -490,14 +490,14 @@ const SKIN_ACTIONS = [
     btns:[ ['Cast (+10)', ()=>{ if(!skinNeedsAlive())return; setCor(S.cor+10,'(Devour)'); d20(SPELL_ATK,'Devour attack'); }],
            ['Damage', ()=>{ S.lastDevour = dmg('5d6','Devour necrotic'); save(); }],
            ['It died → heal ½', ()=>{ if(!S.lastDevour){toast('Roll Devour damage first');return;} healLeylin(Math.floor(S.lastDevour/2),'Devour kill'); S.lastDevour=0; save(); }] ] },
-  { name:'Arise', tag:'Touch (works through Constrict & Devour) · V, S · not constructs or spirits', cost:'−5/15/30', minus:true,
-    desc:'Raise a dead creature as your plant servant. Small / Medium / Large.',
-    btns:[ ['Small (−5)', ()=>arise('Small',5)], ['Medium (−15)', ()=>arise('Medium',15)], ['Large (−30)', ()=>arise('Large',30)] ] },
+  { name:'Arise', tag:'Touch (works through Constrict & Devour) · V, S · Small–Large, not constructs or spirits', cost:'−5/15/30', minus:true,
+    desc:'Raise a dead creature as your plant servant. The DM sets the cost by how strong the creature is.',
+    btns:[ ['Weak (−5)', ()=>arise('Weak',5)], ['Moderate (−15)', ()=>arise('Moderate',15)], ['Strong (−30)', ()=>arise('Strong',30)] ] },
 ];
 function arise(size, cost){
   if (S.cor < cost){ toast(`Need ${cost} stacks (have ${S.cor})`); return; }
-  const name = prompt(`Name / type of the ${size} servant?`, ''); if (name===null) return;
-  setCor(S.cor-cost, `(Arise ${size})`);
+  const name = prompt(`Name / type of the ${size.toLowerCase()} servant?`, ''); if (name===null) return;
+  setCor(S.cor-cost, `(Arise, ${size.toLowerCase()})`);
   S.servants.push({name: name||`${size} servant`, size});
   log(`Arise: <b>${name||size+' servant'}</b> rises as a plant servant`); render();
 }
