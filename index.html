@@ -123,6 +123,7 @@ body.editing .view-only{display:none!important}
 .lbl{font-size:12px;color:var(--muted)}
 select.mini,input.mini{width:auto;padding:4px 8px;font-size:14px}
 input.mini{width:60px;text-align:center}
+.chk{width:26px;height:26px;accent-color:var(--accent);flex:none;margin:0}
 @media (min-width:760px){ .abil{grid-template-columns:repeat(6,1fr)} }
 </style>
 </head>
@@ -157,7 +158,7 @@ input.mini{width:60px;text-align:center}
 // =============== default sheet ===============
 const DEFAULT = {
   name:'Leylin Nelaeros', sub:'Lv 6 Warlock (Fiend) · High Elf',
-  hp:25, hpBase:57, temp:0, ac:16, cor:32, ebBase:7,
+  hp:25, hpBase:57, temp:0, ac:16, hd:{cur:6, max:6, die:'d8'}, bardic:false, bardicDie:'', insp:0, cor:32, ebBase:7,
   stats:{pb:3, init:2, speed:'30 ft', pp:12, dc:17, atk:9},
   ds:{s:0,f:0},
   skin:{hp:20, max:20, dead:false},
@@ -181,7 +182,6 @@ const DEFAULT = {
     {name:'Pact slots (3rd level)', max:2, cur:2, rest:'short'},
     {name:"Dark One's Own Luck (+1d10)", max:5, cur:5, rest:'long'},
     {name:'Magical Cunning (regain a slot)', max:1, cur:1, rest:'long'},
-    {name:'Hit Dice (d8)', max:6, cur:6, rest:'half'},
     {name:'Shield spell (free)', max:1, cur:1, rest:'long'},
     {name:'Misty Step (free)', max:1, cur:1, rest:'long'},
     {name:'Detect Magic (free)', max:1, cur:1, rest:'long'},
@@ -219,7 +219,7 @@ const KEY = 'leylin.v2';
 let S;
 function load(){
   try{ const raw = localStorage.getItem(KEY); if (raw) return merge(structuredClone(DEFAULT), JSON.parse(raw)); }catch(e){}
-  const s = structuredClone(DEFAULT); s.ver = 3;
+  const s = structuredClone(DEFAULT); s.ver = 4;
   try{ // carry over from the first version of the page
     const old = JSON.parse(localStorage.getItem('leylin')||'null');
     if (old){ ['hp','temp','cor','notes'].forEach(k=>{ if(old[k]!=null) s[k]=old[k]; });
@@ -240,6 +240,12 @@ if (!S.ver || S.ver < 3){
   [...S.attacks, ...S.skinActions].forEach(o=>{ for(const k in o) o[k]=fix(o[k]); });
   S.skinInfo = fix(S.skinInfo); S.profs = fix(S.profs);
   S.ver = 3; localStorage.setItem(KEY, JSON.stringify(S));
+}
+// v3 → v4: hit dice get their own tracker (moved out of Resources)
+if (S.ver < 4){
+  const i = S.resources.findIndex(r=>/^hit dice/i.test(r.name||''));
+  if (i>=0){ S.hd.cur = +S.resources[i].cur||0; S.hd.max = +S.resources[i].max||6; S.resources.splice(i,1); }
+  S.ver = 4; localStorage.setItem(KEY, JSON.stringify(S));
 }
 const saveNow = () => localStorage.setItem(KEY, JSON.stringify(S));
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
@@ -284,6 +290,26 @@ combat: () => `
     <div class="row" style="margin-top:14px">
       <div class="grow"><div class="lbl">Temp HP</div><div class="row">${step('temp',-1)}${N('temp','mid')}${step('temp',1)}</div></div>
       <div><div class="lbl">AC</div>${N('ac','mid')}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Hit dice <span class="sm-t" style="text-transform:none">tap to spend · <span data-d="hdTxt"></span></span></h2>
+    <div class="row"><span class="grow">${T('hd.die','d8','span','li-name')}</span>${pips('hd.cur', S.hd.max)}</div>
+    <div class="row edit-only"><span class="lbl">Max</span><input type="number" inputmode="numeric" class="mini" data-n="hd.max" data-struct></div>
+    <div class="sm-t muted" style="margin-top:6px">Short rest: spend dice, each heals 1 die + Con (+4). Long rest: get half back.</div>
+  </div>
+
+  <div class="card">
+    <h2>Inspiration</h2>
+    <label class="row" style="flex-wrap:nowrap;cursor:pointer">
+      <input type="checkbox" class="chk" data-chk="bardic">
+      <span class="grow"><b>Bardic Inspiration</b><br><span class="sm-t muted">Add the die to one attack, check or save after you roll</span></span>
+      <input data-f="bardicDie" placeholder="die" style="width:64px;text-align:center">
+    </label>
+    <div class="row" style="margin-top:12px;flex-wrap:nowrap">
+      <span class="grow"><b>Inspiration</b><br><span class="sm-t muted">No limit at your table</span></span>
+      ${step('insp',-1)}${N('insp','mid')}${step('insp',1)}
     </div>
   </div>
 
@@ -481,6 +507,7 @@ function hydrate(){
     if (editing){ el.contentEditable = 'true'; el.innerText = v; }
     else { el.contentEditable = 'false'; el.innerHTML = displayText(v, el.hasAttribute('data-multi')); }
   });
+  document.querySelectorAll('[data-chk]').forEach(el=>{ el.checked = !!get(el.dataset.chk); });
   document.querySelectorAll('[data-f]').forEach(el=>{ el.value = get(el.dataset.f) ?? ''; if (el.tagName==='TEXTAREA') grow(el); });
   updateDerived();
 }
@@ -490,7 +517,7 @@ function updateDerived(){
   const D = {
     hpTop: `${S.hp}/${mx}`, temp: S.temp||0, ac: S.ac, cor: S.cor,
     skinTop: S.skin.dead ? 'dead' : `${S.skin.hp}/${S.skin.max}`, skinMax: S.skin.max,
-    max: mx, eb: '+'+ebMod(), corLoss: '−'+(+S.cor||0),
+    max: mx, eb: '+'+ebMod(), corLoss: '−'+(+S.cor||0), hdTxt: `${S.hd.cur}/${S.hd.max} left`,
   };
   S.abilities.forEach((a,i)=>{ const m=mod(a.score); D['mod.'+i]=sgn(m); D['save.'+i]=sgn(m+(a.p?(+S.stats.pb||0):0)); });
   document.querySelectorAll('[data-d]').forEach(el=>{
@@ -513,11 +540,12 @@ document.addEventListener('input', e=>{
 });
 document.addEventListener('change', e=>{
   const t = e.target;
+  if (t.dataset.chk){ set(t.dataset.chk, t.checked); return; }
   if (t.dataset.n && t.value===''){ set(t.dataset.n, 0); updateDerived(); }
   if ('struct' in t.dataset || t.tagName==='SELECT'){
     const p = t.dataset.n || t.dataset.f; const base = p.replace(/\.(max|rest)$/,'');
     const o = get(base);
-    if (o && 'cur' in o){ o.max = Math.max(0, +o.max||0); if (o.cur>o.max) o.cur=o.max; if (p.endsWith('.max') && o.cur===0 && o.max>0) o.cur=o.max; }
+    if (o && 'cur' in o && 'max' in o){ o.max = Math.max(0, +o.max||0); if (o.cur>o.max) o.cur=o.max; if (p.endsWith('.max') && o.cur===0 && o.max>0) o.cur=o.max; }
     save(); render();
   }
 });
@@ -536,7 +564,7 @@ document.addEventListener('click', e=>{
   if (b.dataset.tab || b.dataset.go){ tab = b.dataset.tab || b.dataset.go; localStorage.setItem(KEY+'.tab', tab); render(); window.scrollTo(0,0); return; }
   if (b.dataset.step){
     const p = b.dataset.step, v = (+get(p)||0) + (+b.dataset.v);
-    if (p==='cor') setCor(v); else set(p, ['temp','conc.turns','skin.hp'].includes(p) ? Math.max(0,v) : v);
+    if (p==='cor') setCor(v); else set(p, ['temp','conc.turns','skin.hp','insp'].includes(p) ? Math.max(0,v) : v);
     if (p==='conc.turns' && S.conc.turns===0 && S.conc.name){ toast(`${S.conc.name} ends`); S.conc.name=''; save(); render(); return; }
     if (p==='skin.hp' && S.skin.hp<=0 && !S.skin.dead){ S.skin.dead=true; S.conc={name:'',turns:0}; save(); toast('Second Skin died'); render(); return; }
     updateDerived(); return;
@@ -571,7 +599,7 @@ function act(a, b){
   switch(a){
     case 'dsReset': S.ds={s:0,f:0}; save(); render(); break;
     case 'short': if(confirm('Short rest: refill short-rest resources?')){ rest(['short']); toast('Short rest done'); } break;
-    case 'long': if(confirm('Long rest: refill all resources and item charges, and reset death saves? (HP and corruption are up to you.)')){ S.ds={s:0,f:0}; rest(['short','long','half']); toast('Long rest done'); } break;
+    case 'long': if(confirm('Long rest: refill all resources and item charges, get back half your hit dice, and reset death saves? (HP and corruption are up to you.)')){ S.ds={s:0,f:0}; rest(['short','long','half']); toast('Long rest done'); } break;
     case 'skinToggle':
       if (S.skin.dead){ if(confirm('Revive the Second Skin? (short rest + nutrients and water)')){ S.skin.dead=false; S.skin.hp=S.skin.max; } }
       else if (confirm('Mark the Second Skin as dead?')){ S.skin.dead=true; S.skin.hp=0; S.conc={name:'',turns:0}; }
@@ -597,7 +625,7 @@ function act(a, b){
     }
     case 'import': { const f=document.getElementById('importFile'); f.onchange=()=>{ const file=f.files[0]; if(!file) return;
         file.text().then(t=>{ try{ S=merge(structuredClone(DEFAULT), JSON.parse(t)); saveNow(); render(); toast('Backup imported'); }catch(err){ toast('That file is not a valid backup'); } }); }; f.click(); break; }
-    case 'reset': if(confirm('Reset the whole sheet to the starting version? Export a backup first if unsure.')){ S=structuredClone(DEFAULT); S.ver=3; saveNow(); render(); } break;
+    case 'reset': if(confirm('Reset the whole sheet to the starting version? Export a backup first if unsure.')){ S=structuredClone(DEFAULT); S.ver=4; saveNow(); render(); } break;
   }
 }
 function alive(){ if (S.skin.dead){ toast('The Second Skin is dead'); return false; } return true; }
@@ -607,6 +635,7 @@ function rest(types){
     if (r.rest==='half') r.cur = Math.min(r.max, (+r.cur||0) + Math.max(1, Math.floor(r.max/2)));
     else r.cur = r.max;
   });
+  if (types.includes('long')) S.hd.cur = Math.min(+S.hd.max||0, (+S.hd.cur||0) + Math.max(1, Math.floor((+S.hd.max||0)/2)));
   save(); render();
 }
 
