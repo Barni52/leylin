@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leylin Nelaeros — Tracker</title>
+<style>
+:root{
+  --bg:#0f1210; --panel:#171c18; --panel2:#1e2520; --line:#2c362f;
+  --text:#e4e8e2; --muted:#8e9a90; --accent:#7fc46a; --rot:#a46ad1; --rot2:#5b3577;
+  --bad:#e0605a; --warn:#e0b05a; --good:#7fc46a; --blue:#6aa6d1;
+  --r:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+h1,h2,h3{margin:0;font-weight:600}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.rot{border-color:var(--rot2)} button.rot:hover{border-color:var(--rot)}
+button.bad{border-color:#6b2c2a} button.good{border-color:#2f5a28}
+button.small{padding:2px 8px;font-size:12px}
+input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px}
+input[type=number]{width:70px}
+.muted{color:var(--muted)} .tiny{font-size:12px}
+.wrap{max-width:1300px;margin:0 auto;padding:12px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:rgba(15,18,16,.96);backdrop-filter:blur(4px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:8px 12px}
+.title h1{font-size:18px} .title .muted{font-size:12px}
+.pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:5px 10px}
+.pill b{font-size:18px}
+.bar{height:6px;background:var(--bg);border-radius:4px;overflow:hidden;width:90px}
+.bar>i{display:block;height:100%;background:var(--good);transition:width .2s}
+.rollmode{display:flex;gap:6px;align-items:center;margin-left:auto}
+
+/* grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-top:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.card.span2{grid-column:span 2}
+@media (max-width:760px){.card.span2{grid-column:auto}}
+.card.rotcard{border-color:var(--rot2)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row+.row{margin-top:8px}
+.big{font-size:30px;font-weight:700}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stat{background:var(--panel2);border-radius:8px;padding:6px 8px}
+.stat .k{font-size:11px;color:var(--muted);text-transform:uppercase}
+.stat .v{font-size:17px;font-weight:600}
+.abil{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.abil .stat{text-align:center;cursor:pointer}
+.abil .stat:hover{outline:1px solid var(--accent)}
+.abil .sv{font-size:11px;color:var(--muted)}
+.abil .prof{color:var(--accent)}
+table{width:100%;border-collapse:collapse}
+td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:500}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--panel2)}
+.skills{columns:2;column-gap:14px}
+.skill{display:flex;justify-content:space-between;padding:3px 6px;border-radius:6px;cursor:pointer;break-inside:avoid}
+.skill:hover{background:var(--panel2)}
+.skill.p span:first-child{color:var(--accent)}
+
+.ability{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel2)}
+.ability+.ability{margin-top:8px}
+.ability .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ability .nm{font-weight:600}
+.ability .tag{font-size:11px;color:var(--muted)}
+.ability .cost{font-size:12px;font-weight:600;padding:1px 7px;border-radius:10px}
+.cost.plus{background:#3a2050;color:#d6a8f5} .cost.minus{background:#1f3a24;color:#a8e59a}
+.ability p{margin:4px 0 6px;color:#c6cdc5;font-size:13px}
+
+.pips{display:flex;gap:4px;flex-wrap:wrap}
+.pip{width:20px;height:20px;border-radius:50%;border:2px solid var(--accent);cursor:pointer;background:var(--accent)}
+.pip.off{background:transparent;border-color:var(--line)}
+.pip.rot{border-color:var(--rot);background:var(--rot)} .pip.rot.off{background:transparent;border-color:var(--line)}
+.pip.f{border-color:var(--bad);background:var(--bad)} .pip.f.off{background:transparent;border-color:var(--line)}
+.res{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.res:last-child{border-bottom:0}
+
+.meter{position:relative;height:18px;background:var(--bg);border-radius:9px;overflow:hidden;border:1px solid var(--line)}
+.meter>i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--rot2),var(--rot));transition:width .2s}
+.meter>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+
+.log{max-height:330px;overflow:auto;font-size:13px;display:flex;flex-direction:column-reverse}
+.log div{padding:4px 6px;border-bottom:1px solid var(--line)}
+.log .t{color:var(--muted);font-size:11px;margin-right:6px}
+.log b.crit{color:var(--good)} .log b.fail{color:var(--bad)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);border-radius:var(--r);padding:10px 16px;font-size:15px;box-shadow:0 6px 24px #000a;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;z-index:20}
+.toast.show{opacity:1}
+.status{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px}
+.status.alive{background:#1f3a24;color:#a8e59a} .status.dead{background:#4a1f1e;color:#f0a8a5} .status.down{background:#4a1f1e;color:#f0a8a5}
+.servant{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+textarea{width:100%;min-height:140px;resize:vertical}
+details summary{cursor:pointer;color:var(--muted)}
+.warn{color:var(--warn)}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <div class="title">
+      <h1>Leylin Nelaeros</h1>
+      <div class="muted">Lv 6 Warlock (Fiend) · High Elf</div>
+    </div>
+    <div class="pill" title="Leylin HP">
+      <span class="muted">HP</span><b id="tHP"></b>
+      <div class="bar"><i id="tHPbar"></i></div>
+      <span id="tTemp" class="muted"></span>
+    </div>
+    <div class="pill" title="Corruption stacks"><span class="muted">Corruption</span><b id="tCor" style="color:var(--rot)"></b></div>
+    <div class="pill" title="Second Skin HP"><span class="muted">Skin</span><b id="tSkin"></b></div>
+    <div class="pill" title="Pact slots"><span class="muted">Slots</span><b id="tSlots"></b></div>
+    <div class="pill"><span class="muted">AC</span><b id="tAC">16</b></div>
+    <div class="rollmode">
+      <select id="rollMode" title="d20 roll mode">
+        <option value="n">Normal</option><option value="a">Advantage</option><option value="d">Disadvantage</option>
+      </select>
+      <label class="tiny"><input type="checkbox" id="critMode"> Crit</label>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+<div class="grid">
+
+  <!-- HP -->
+  <div class="card">
+    <h2>Leylin <span id="downStatus"></span></h2>
+    <div class="row">
+      <span class="big" id="hpNow"></span><span class="muted" style="font-size:20px">/ <span id="hpMax"></span></span>
+      <span class="muted" style="margin-left:8px">Temp</span><b id="hpTemp" style="font-size:20px;color:var(--blue)"></b>
+    </div>
+    <div class="row tiny muted">Max HP = 57 base − 1 per corruption stack</div>
+    <div class="row">
+      <input type="number" id="amt" value="5" min="0">
+      <button class="bad" id="dmgLeylin">Damage Leylin</button>
+      <button class="bad" id="dmgSkin">Damage Skin</button>
+      <button class="good" id="healBtn">Heal</button>
+      <button id="tempBtn">Set temp</button>
+    </div>
+    <div class="row">
+      <label class="tiny"><input type="checkbox" id="useRing"> Use Ring (−2d4)</label>
+      <span class="tiny muted">Damage Skin = the Second Skin takes the hit for you</span>
+    </div>
+    <div class="row">
+      <button id="blessing">Dark One's Blessing (+11 temp)</button>
+    </div>
+    <div id="deathBox" style="margin-top:10px;display:none">
+      <h2 style="margin-top:6px">Death saves <span class="tiny" style="text-transform:none">advantage (custom passive)</span></h2>
+      <div class="row"><span class="muted" style="width:70px">Success</span><div class="pips" id="dsS"></div></div>
+      <div class="row"><span class="muted" style="width:70px">Fail</span><div class="pips" id="dsF"></div></div>
+      <div class="row">
+        <button id="rollDeath">Roll death save (adv)</button>
+        <button class="rot" id="skinRise">Rise via Second Skin (action)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Corruption -->
+  <div class="card rotcard">
+    <h2>Corruption — Rot Thyself</h2>
+    <div class="row">
+      <button class="rot" data-cor="-5">−5</button>
+      <button class="rot" data-cor="-1">−1</button>
+      <span class="big" id="corNow" style="color:var(--rot);min-width:60px;text-align:center"></span>
+      <button class="rot" data-cor="1">+1</button>
+      <button class="rot" data-cor="5">+5</button>
+      <input type="number" id="corSet" style="width:70px" title="Set exact">
+      <button class="small" id="corSetBtn">Set</button>
+    </div>
+    <div class="row" style="margin-top:10px"><div class="meter" style="flex:1"><i id="corMeter"></i><span id="corMeterTxt"></span></div></div>
+    <div class="stat-grid" style="margin-top:10px">
+      <div class="stat"><div class="k">EB bonus / beam</div><div class="v" id="corEB"></div></div>
+      <div class="stat"><div class="k">Max HP lost</div><div class="v" id="corHP"></div></div>
+      <div class="stat"><div class="k">Max HP</div><div class="v" id="corMax"></div></div>
+    </div>
+    <div class="tiny muted" style="margin-top:8px">Every 2 stacks: +1 Eldritch Blast damage per beam and −2 max HP.</div>
+  </div>
+
+  <!-- Second skin -->
+  <div class="card rotcard">
+    <h2>Second Skin <span id="skinStatus"></span></h2>
+    <div class="row">
+      <span class="big" id="skinNow"></span><span class="muted" style="font-size:20px">/ 20</span>
+      <div class="bar" style="width:140px"><i id="skinBar" style="background:var(--rot)"></i></div>
+    </div>
+    <div class="stat-grid" style="margin-top:8px">
+      <div class="stat"><div class="k">Initiative</div><div class="v">After you</div></div>
+      <div class="stat"><div class="k">Senses</div><div class="v">Blindsight 30</div></div>
+      <div class="stat"><div class="k">DC / Atk</div><div class="v">16 / +8</div></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="small good" id="skinHeal">Heal skin (non-divine)</button>
+      <button class="small" id="skinRevive">Revive (short rest + food & water)</button>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">Can't be healed by divine magic or potions. If it dies in combat it needs at least a short rest plus nutrients and water to revive.</div>
+  </div>
+
+  <!-- Second skin abilities -->
+  <div class="card span2 rotcard">
+    <h2>Second Skin actions <span class="tiny" style="text-transform:none" id="concBox"></span></h2>
+    <div id="skinActions"></div>
+  </div>
+
+  <!-- Leylin attacks -->
+  <div class="card">
+    <h2>Leylin attacks</h2>
+    <div id="attacks"></div>
+  </div>
+
+  <!-- Resources -->
+  <div class="card">
+    <h2>Resources <span><button class="small" id="shortRest">Short rest</button> <button class="small" id="longRest">Long rest</button></span></h2>
+    <div id="resources"></div>
+  </div>
+
+  <!-- Servants -->
+  <div class="card rotcard">
+    <h2>Plant servants (Arise)</h2>
+    <div id="servants"><div class="muted tiny">None yet.</div></div>
+    <div class="tiny muted" style="margin-top:6px">You can connect your senses to your servants.</div>
+  </div>
+
+  <!-- Log -->
+  <div class="card">
+    <h2>Roll log <span><input id="customRoll" placeholder="2d6+3" style="width:90px"> <button class="small" id="customRollBtn">Roll</button> <button class="small" id="clearLog">Clear</button></span></h2>
+    <div class="log" id="log"></div>
+  </div>
+
+  <!-- Stats -->
+  <div class="card">
+    <h2>Abilities &amp; saves <span class="tiny" style="text-transform:none">click to roll</span></h2>
+    <div class="abil" id="abil"></div>
+    <div class="stat-grid" style="margin-top:8px">
+      <div class="stat"><div class="k">Prof bonus</div><div class="v">+3</div></div>
+      <div class="stat" style="cursor:pointer" id="initRoll"><div class="k">Initiative</div><div class="v">+2</div></div>
+      <div class="stat"><div class="k">Speed</div><div class="v">30 ft</div></div>
+      <div class="stat"><div class="k">Passive Perc.</div><div class="v">12</div></div>
+      <div class="stat"><div class="k">Spell DC</div><div class="v">16</div></div>
+      <div class="stat"><div class="k">Spell atk</div><div class="v">+8</div></div>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">Advantage on saves vs Charmed (Fey Ancestry). Immune to poison.</div>
+  </div>
+
+  <div class="card">
+    <h2>Skills <span class="tiny" style="text-transform:none">green = proficient</span></h2>
+    <div class="skills" id="skills"></div>
+  </div>
+
+  <!-- Reference -->
+  <div class="card span2">
+    <h2>Features, spells &amp; gear</h2>
+    <details open><summary>Warlock &amp; Fiend</summary>
+      <ul>
+        <li><b>Dark One's Blessing:</b> reduce an enemy to 0 HP (or someone does within 10 ft) → 11 temp HP.</li>
+        <li><b>Dark One's Own Luck:</b> +1d10 to an ability check or save after seeing the roll. 5 / long rest.</li>
+        <li><b>Magical Cunning:</b> 1-minute rite, regain 1 Pact slot. 1 / long rest.</li>
+        <li><b>Invocations:</b> Agonizing Blast, Repelling Blast, Eldritch Spear, Pact of the Blade (unused), Lessons of the First Ones (Magic Initiate).</li>
+        <li><b>From the fiend:</b> Poison immunity; Breath of Poison (action, details TBD with DM).</li>
+      </ul>
+    </details>
+    <details><summary>Second Skin passives</summary>
+      <ul>
+        <li>Advantage on death saving throws.</li>
+        <li>If you are down and the Second Skin is alive, spend an action and the Skin to get up instantly with 1 HP.</li>
+      </ul>
+    </details>
+    <details><summary>Spells</summary>
+      <ul>
+        <li><b>Cantrips:</b> Eldritch Blast, Fire Bolt, Mage Hand, Minor Illusion</li>
+        <li><b>1st:</b> Hex, Detect Magic (free 1/LR), Shield (free 1/LR), Burning Hands, Command</li>
+        <li><b>2nd:</b> Misty Step (free 1/LR), Scorching Ray, Suggestion</li>
+        <li><b>3rd:</b> Counterspell, Fireball, Stinking Cloud</li>
+      </ul>
+      <div class="tiny muted">Pact Magic: 2 slots at 3rd level, back on a short rest. Shield spell: +5 AC → 19 until your next turn.</div>
+    </details>
+    <details><summary>Items</summary>
+      <table>
+        <tr><th>Item</th><th>Effect</th><th>Uses</th></tr>
+        <tr><td>Moss armor</td><td>Barkskin: AC 16 floor</td><td>Always</td></tr>
+        <tr><td>Shield</td><td>No AC gain under Barkskin. After casting Eldritch Blast, store 1d6 to add to a later attack</td><td>1 / LR</td></tr>
+        <tr><td>Robe</td><td>Armor of Agathys: 10 temp HP; melee attackers that hit you take 10 cold while it lasts</td><td>1 / LR</td></tr>
+        <tr><td>Staff</td><td>Casts Spiritual Weapon</td><td>1 / LR</td></tr>
+        <tr><td>Ring</td><td>Reduce damage taken by 2d4</td><td>1 / LR</td></tr>
+        <tr><td>Chest item</td><td>+2 Con (included)</td><td>Always</td></tr>
+      </table>
+    </details>
+    <details><summary>Feats, proficiencies, languages</summary>
+      <ul>
+        <li><b>Feats:</b> ASI +2 Cha; Magic Initiate (Wizard): Mage Hand, Minor Illusion, Shield; Skilled: Athletics, Religion, Intimidation</li>
+        <li><b>Armor:</b> light, shields · <b>Weapons:</b> simple · <b>Tools:</b> Dragonchess set</li>
+        <li><b>Languages:</b> Abyssal, Common, Dwarvish, Elvish</li>
+        <li><b>High Elf:</b> Darkvision 60 ft, Fey Ancestry, Trance, Keen Senses</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Notes</h2>
+    <textarea id="notes" placeholder="Session notes, NPCs, loot..."></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="small" id="exportBtn">Export save</button>
+      <button class="small" id="importBtn">Import save</button>
+      <button class="small bad" id="resetBtn">Reset all</button>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+    <div class="tiny muted" style="margin-top:6px">Everything saves automatically in this browser.</div>
+  </div>
+
+</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- constants ----------
+const PB = 3, CHA = 5, SPELL_ATK = 8, DC = 16, BASE_HP = 57, SKIN_MAX = 20;
+const ABILITIES = [
+  ['STR',8,-1,false],['DEX',15,2,false],['CON',18,4,false],
+  ['INT',8,-1,false],['WIS',8,-1,true],['CHA',20,5,true]
+];
+const SKILLS = [
+  ['Acrobatics',2,0],['Animal Handling',-1,0],['Arcana',2,1],['Athletics',2,1],['Deception',8,1],['History',-1,0],
+  ['Insight',2,1],['Intimidation',8,1],['Investigation',-1,0],['Medicine',-1,0],['Nature',-1,0],['Perception',2,1],
+  ['Performance',5,0],['Persuasion',8,1],['Religion',2,1],['Sleight of Hand',2,0],['Stealth',2,0],['Survival',-1,0]
+];
+const RESOURCES = [
+  // key, label, max, recharge
+  ['luck',"Dark One's Own Luck (+1d10)",5,'long'],
+  ['cunning','Magical Cunning (regain slot)',1,'long'],
+  ['hd','Hit Dice (d8)',6,'hd'],
+  ['shieldSpell','Shield spell (free)',1,'long'],
+  ['misty','Misty Step (free)',1,'long'],
+  ['detect','Detect Magic (free)',1,'long'],
+  ['robe','Robe — Armor of Agathys',1,'long'],
+  ['staff','Staff — Spiritual Weapon',1,'long'],
+  ['ring','Ring — reduce dmg 2d4',1,'long'],
+  ['shieldItem','Shield item — store 1d6',1,'long'],
+];
+
+const DEFAULT = {
+  hp: 25, temp: 0, cor: 32, skin: 20, skinDead: false,
+  slots: 2, ds: {s:0,f:0}, conc: null, // {name, turns}
+  res: Object.fromEntries(RESOURCES.map(r=>[r[0],r[2]])),
+  stored: null, lastDevour: 0, servants: [], notes: '', log: []
+};
+let S;
+try { S = Object.assign(structuredClone(DEFAULT), JSON.parse(localStorage.getItem('leylin') || '{}')); }
+catch(e){ S = structuredClone(DEFAULT); }
+S.res = Object.assign({}, DEFAULT.res, S.res);
+const save = () => localStorage.setItem('leylin', JSON.stringify(S));
+
+// ---------- derived ----------
+const maxHP = () => Math.max(0, BASE_HP - S.cor);
+const ebBonus = () => Math.floor(S.cor/2);
+const ebMod = () => CHA + 1 + ebBonus();
+
+// ---------- dice ----------
+const d = n => 1 + Math.floor(Math.random()*n);
+function rollExpr(expr, crit=false){
+  // e.g. "2d6+3", "1d10+22", "3d8"
+  const parts = expr.replace(/\s/g,'').match(/[+-]?[^+-]+/g) || [];
+  let total = 0, detail = [];
+  for (const p of parts){
+    const sign = p[0]==='-' ? -1 : 1;
+    const body = p.replace(/^[+-]/,'');
+    const m = body.match(/^(\d*)d(\d+)$/i);
+    if (m){
+      let n = +(m[1]||1); if (crit) n*=2;
+      const rs = Array.from({length:n},()=>d(+m[2]));
+      total += sign*rs.reduce((a,b)=>a+b,0);
+      detail.push(`${sign<0?'−':''}[${rs.join(',')}]`);
+    } else { total += sign*(+body); detail.push(`${sign<0?'−':'+'}${body}`); }
+  }
+  return {total, detail: detail.join(' ')};
+}
+function d20(mod, label, forceMode){
+  const mode = forceMode || document.getElementById('rollMode').value;
+  const a = d(20), b = d(20);
+  let k = a, txt = `${a}`;
+  if (mode==='a'){ k = Math.max(a,b); txt = `${a}, ${b} (adv)`; }
+  if (mode==='d'){ k = Math.min(a,b); txt = `${a}, ${b} (dis)`; }
+  const tot = k + mod;
+  const cls = k===20 ? 'crit' : k===1 ? 'fail' : '';
+  log(`${label}: <b class="${cls}">${tot}</b> <span class="muted">(${txt} ${fmt(mod)})</span>${k===20?' <b class="crit">NAT 20</b>':''}${k===1?' <b class="fail">NAT 1</b>':''}`);
+  toast(`${label}: ${tot}${k===20?' — NAT 20!':k===1?' — nat 1':''}`);
+  return {tot, nat:k};
+}
+function dmg(expr, label, suffix=''){
+  const crit = document.getElementById('critMode').checked;
+  const r = rollExpr(expr, crit);
+  log(`${label}: <b>${r.total}</b>${suffix} <span class="muted">(${expr}${crit?' CRIT':''}: ${r.detail})</span>`);
+  toast(`${label}: ${r.total}${suffix.replace(/<[^>]+>/g,'')}`);
+  return r.total;
+}
+const fmt = n => (n>=0?'+':'−')+Math.abs(n);
+
+// ---------- log / toast ----------
+function log(html){
+  const t = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  S.log.push({t, html}); if (S.log.length>150) S.log.shift();
+  save(); renderLog();
+}
+function renderLog(){
+  document.getElementById('log').innerHTML = S.log.slice().reverse()
+    .map(e=>`<div><span class="t">${e.t}</span>${e.html}</div>`).join('');
+}
+let toastT;
+function toast(msg){
+  const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(()=>el.classList.remove('show'), 2200);
+}
+
+// ---------- state changes ----------
+function setCor(v, why){
+  const old = S.cor;
+  S.cor = Math.max(0, Math.round(v));
+  if (S.hp > maxHP()) S.hp = maxHP();
+  if (why && old!==S.cor) log(`<span style="color:var(--rot)">Corruption ${old} → ${S.cor}</span> <span class="muted">${why}</span>`);
+  if (maxHP() <= 0) toast('Warning: corruption has consumed all your max HP!');
+  render();
+}
+function damageLeylin(n){
+  if (S.res.ring>0 && document.getElementById('useRing').checked){
+    const r = rollExpr('2d4').total; S.res.ring--; n = Math.max(0, n-r);
+    document.getElementById('useRing').checked = false;
+    log(`Ring reduces damage by <b>${r}</b>`);
+  }
+  const fromTemp = Math.min(S.temp, n); S.temp -= fromTemp; n -= fromTemp;
+  const wasUp = S.hp > 0;
+  S.hp = Math.max(0, S.hp - n);
+  log(`Leylin takes <b class="fail">${fromTemp+n}</b>${fromTemp?` (${fromTemp} to temp)`:''} → ${S.hp}/${maxHP()}`);
+  if (S.hp===0 && wasUp){ toast('You are DOWN. Death saves with advantage.'); }
+  render();
+}
+function damageSkin(n){
+  if (S.skinDead){ toast('Second Skin is dead.'); return; }
+  S.skin = Math.max(0, S.skin - n);
+  log(`Second Skin takes <b class="fail">${n}</b> → ${S.skin}/${SKIN_MAX}`);
+  if (S.skin===0){ S.skinDead = true; S.conc = null; log('<b class="fail">Second Skin dies.</b> Needs a short rest + nutrients & water.'); toast('Second Skin died'); }
+  render();
+}
+function healLeylin(n, src='Heal'){
+  const before = S.hp; S.hp = Math.min(maxHP(), S.hp + n);
+  if (S.hp>0){ S.ds = {s:0,f:0}; }
+  log(`${src}: Leylin +${S.hp-before} → ${S.hp}/${maxHP()}`); render();
+}
+function healSkin(n, src='Heal'){
+  if (S.skinDead){ toast('Second Skin is dead — revive it first.'); return; }
+  const before = S.skin; S.skin = Math.min(SKIN_MAX, S.skin + n);
+  log(`${src}: Second Skin +${S.skin-before} → ${S.skin}/${SKIN_MAX}`); render();
+}
+function useRes(k, label){
+  if (S.res[k] <= 0){ toast(`No ${label} uses left`); return false; }
+  S.res[k]--; return true;
+}
+
+// ---------- second skin actions ----------
+const skinNeedsAlive = () => { if (S.skinDead){ toast('Second Skin is dead.'); return false; } return true; };
+const SKIN_ACTIONS = [
+  { name:'Slash', tag:'Melee weapon attack · reach 5 ft · one creature',
+    desc:`Hit: 1d6+${PB} slashing + ${PB} necrotic.`,
+    btns:[ ['Attack +5', ()=> skinNeedsAlive() && d20(5,'Slash attack')],
+           ['Damage', ()=> skinNeedsAlive() && dmg(`1d6+${PB}`,'Slash slashing', ` + <b>${PB}</b> necrotic`)] ] },
+  { name:'Thorn Strike', tag:'Ranged spell attack · 60 ft · S',
+    desc:`Throw an ethereal spike: 3d6 slashing + ${PB} necrotic.`,
+    btns:[ ['Attack +8', ()=> skinNeedsAlive() && d20(SPELL_ATK,'Thorn Strike attack')],
+           ['Damage', ()=> skinNeedsAlive() && dmg('3d6','Thorn Strike slashing', ` + <b>${PB}</b> necrotic`)] ] },
+  { name:'Constrict', tag:'Concentration, 10 turns · 15 ft reach · S · Medium or smaller',
+    desc:`Ethereal vines try to restrain the target: Str save DC ${DC}. After each round constricted, optionally 3d8 bludgeoning.`,
+    btns:[ ['Cast', ()=>{ if(!skinNeedsAlive())return; S.conc={name:'Constrict',turns:10}; log(`Constrict cast — target makes <b>Str save DC ${DC}</b>. Concentration 10 turns.`); render(); }],
+           ['Squeeze 3d8', ()=> skinNeedsAlive() && dmg('3d8','Constrict bludgeoning')] ] },
+  { name:'Transfer Life', tag:'Spend 1d8 corruption stacks', cost:'−1d8', minus:true,
+    desc:'Heal the Second Skin 2d8 HP, paid for with 1d8 of your corruption stacks.',
+    btns:[ ['Use', ()=>{ if(!skinNeedsAlive())return; const c=d(8); const h=rollExpr('2d8').total;
+              log(`Transfer Life: spend <b>${c}</b> stacks`); setCor(S.cor-c,'(Transfer Life)'); healSkin(h,'Transfer Life'); toast(`Transfer Life: −${c} stacks, Skin +${h}`); }] ] },
+  { name:'Wither', tag:'60 ft · 10-ft-radius sphere · V, S', cost:'+3',
+    desc:`Each creature of your choice: Con save DC ${DC}, 3d6 necrotic on a fail, half on a success. Nonmagical vegetation withers.`,
+    btns:[ ['Cast (+3)', ()=>{ if(!skinNeedsAlive())return; setCor(S.cor+3,'(Wither)'); const t=dmg('3d6','Wither necrotic'); log(`<span class="muted">Con save DC ${DC} — half on success: ${Math.floor(t/2)}</span>`); }] ] },
+  { name:'Bloom', tag:'60 ft · one creature you can see (or yourself) · V', cost:'−5', minus:true,
+    desc:`Ethereal vines entangle the target; it regains 2d4+${PB} HP (and 3 corruption stacks — see note).`,
+    btns:[ ['On Leylin', ()=>{ if(!skinNeedsAlive())return; setCor(S.cor-5,'(Bloom)'); healLeylin(rollExpr(`2d4+${PB}`).total,'Bloom'); }],
+           ['On Skin',   ()=>{ if(!skinNeedsAlive())return; setCor(S.cor-5,'(Bloom)'); healSkin(rollExpr(`2d4+${PB}`).total,'Bloom'); }],
+           ['On ally',   ()=>{ if(!skinNeedsAlive())return; setCor(S.cor-5,'(Bloom)'); dmg(`2d4+${PB}`,'Bloom heal (ally)'); }] ] },
+  { name:'Devour', tag:'120 ft · ranged spell attack · V, S', cost:'+10',
+    desc:'Ethereal hydra vine head mauls the target: 5d6 necrotic. If it kills, you heal half the damage dealt and no corpse remains.',
+    btns:[ ['Cast (+10)', ()=>{ if(!skinNeedsAlive())return; setCor(S.cor+10,'(Devour)'); d20(SPELL_ATK,'Devour attack'); }],
+           ['Damage', ()=>{ S.lastDevour = dmg('5d6','Devour necrotic'); save(); }],
+           ['It died → heal ½', ()=>{ if(!S.lastDevour){toast('Roll Devour damage first');return;} healLeylin(Math.floor(S.lastDevour/2),'Devour kill'); S.lastDevour=0; save(); }] ] },
+  { name:'Arise', tag:'Touch (works through Constrict & Devour) · V, S · not constructs or spirits', cost:'−5/15/30', minus:true,
+    desc:'Raise a dead creature as your plant servant. Small / Medium / Large.',
+    btns:[ ['Small (−5)', ()=>arise('Small',5)], ['Medium (−15)', ()=>arise('Medium',15)], ['Large (−30)', ()=>arise('Large',30)] ] },
+];
+function arise(size, cost){
+  if (S.cor < cost){ toast(`Need ${cost} stacks (have ${S.cor})`); return; }
+  const name = prompt(`Name / type of the ${size} servant?`, ''); if (name===null) return;
+  setCor(S.cor-cost, `(Arise ${size})`);
+  S.servants.push({name: name||`${size} servant`, size});
+  log(`Arise: <b>${name||size+' servant'}</b> rises as a plant servant`); render();
+}
+
+// ---------- Leylin attacks ----------
+function attacks(){ return [
+  { name:'Eldritch Blast', tag:'300 ft · 2 beams · Repelling Blast (push 10 ft)',
+    desc:`Per beam: 1d10 + ${ebMod()} force (5 Cha + 1 fiend + ${ebBonus()} corruption).`,
+    btns:[ ['Beam attack', ()=>d20(SPELL_ATK,'EB beam')],
+           ['Beam dmg', ()=>dmg(`1d10+${ebMod()}`,'EB beam force')],
+           ['Both beams', ()=>{ const a=d20(SPELL_ATK,'EB beam 1'), b=d20(SPELL_ATK,'EB beam 2');
+               let tot=0; [a,b].forEach((x,i)=>{ if(x.nat!==1){ tot+=rollExpr(`1d10+${ebMod()}`, x.nat===20).total; }});
+               log(`EB total if both hit: <b>${tot}</b> <span class="muted">(check each vs AC)</span>`); }] ] },
+  { name:'Fire Bolt', tag:'120 ft · cantrip', desc:'2d10 fire.',
+    btns:[ ['Attack', ()=>d20(SPELL_ATK,'Fire Bolt')], ['Damage', ()=>dmg('2d10','Fire Bolt fire')] ] },
+  { name:'Scorching Ray', tag:'120 ft · 3rd-level slot: 4 rays', desc:'2d6 fire per ray.',
+    btns:[ ['Cast (slot)', ()=>{ if(spendSlot('Scorching Ray')) for(let i=1;i<=4;i++) d20(SPELL_ATK,`Ray ${i}`); }],
+           ['Ray dmg', ()=>dmg('2d6','Ray fire')] ] },
+  { name:'Spiritual Weapon (staff)', tag:'60 ft · bonus action · 1/LR', desc:'1d8 + 5 force.',
+    btns:[ ['Summon', ()=>{ if(useRes('staff','Staff')){ log('Staff: Spiritual Weapon summoned'); render(); } }],
+           ['Attack', ()=>d20(SPELL_ATK,'Spiritual Weapon')], ['Damage', ()=>dmg('1d8+5','Spiritual Weapon force')] ] },
+  { name:'Hex', tag:'1st level (pact slot) · bonus action', desc:'+1d6 necrotic on each hit vs the hexed target.',
+    btns:[ ['Cast (slot)', ()=>spendSlot('Hex')], ['+1d6', ()=>dmg('1d6','Hex necrotic')] ] },
+  { name:'Fireball', tag:'150 ft · 20-ft radius · 3rd level', desc:`Dex save DC ${DC}, 8d6 fire, half on success.`,
+    btns:[ ['Cast (slot)', ()=>{ if(spendSlot('Fireball')) dmg('8d6','Fireball fire'); }] ] },
+  { name:'Shield-stored die', tag:'Shield item, after casting EB', desc:'Store 1d6 to add to a later attack.',
+    btns:[ ['Store', ()=>{ if(useRes('shieldItem','Shield item')){ S.stored=d(6); log(`Shield stores <b>${S.stored}</b>`); render(); } }],
+           ['Spend', ()=>{ if(!S.stored){toast('Nothing stored');return;} log(`Add stored <b>${S.stored}</b> to attack`); toast(`+${S.stored}`); S.stored=null; render(); }] ] },
+];}
+function spendSlot(what){
+  if (S.slots<=0){ toast('No pact slots left'); return false; }
+  S.slots--; log(`${what}: pact slot used (${S.slots}/2 left)`); render(); return true;
+}
+
+// ---------- rendering ----------
+function abilityCard(a){
+  const cost = a.cost ? `<span class="cost ${a.minus?'minus':'plus'}">${a.cost}</span>` : '';
+  return `<div class="ability"><div class="hd"><span><span class="nm">${a.name}</span> <span class="tag">${a.tag}</span></span>${cost}</div>
+    <p>${a.desc}</p><div class="row">${a.btns.map((b,i)=>`<button class="small${a.cost?' rot':''}" data-i="${i}">${b[0]}</button>`).join('')}</div></div>`;
+}
+function mountAbilities(id, list){
+  const el = document.getElementById(id);
+  el.innerHTML = list.map(abilityCard).join('');
+  [...el.children].forEach((card,ci)=> card.querySelectorAll('button').forEach(btn=>
+    btn.onclick = ()=> list[ci].btns[+btn.dataset.i][1]() ));
+}
+function pips(id, n, max, cls, onclick){
+  const el = document.getElementById(id);
+  el.innerHTML = Array.from({length:max},(_,i)=>`<span class="pip ${cls} ${i<n?'':'off'}" data-i="${i}"></span>`).join('');
+  el.querySelectorAll('.pip').forEach(p=>p.onclick=()=>onclick(+p.dataset.i));
+}
+
+function render(){
+  const mx = maxHP();
+  if (S.hp > mx) S.hp = mx;
+  const down = S.hp===0;
+  // top
+  document.getElementById('tHP').textContent = `${S.hp}/${mx}`;
+  document.getElementById('tHPbar').style.width = (mx? S.hp/mx*100:0)+'%';
+  document.getElementById('tHPbar').style.background = S.hp/mx < .34 ? 'var(--bad)' : S.hp/mx < .67 ? 'var(--warn)' : 'var(--good)';
+  document.getElementById('tTemp').textContent = S.temp ? `+${S.temp} temp` : '';
+  document.getElementById('tCor').textContent = S.cor;
+  document.getElementById('tSkin').textContent = S.skinDead ? 'dead' : `${S.skin}/${SKIN_MAX}`;
+  document.getElementById('tSlots').textContent = `${S.slots}/2`;
+  // hp card
+  document.getElementById('hpNow').textContent = S.hp;
+  document.getElementById('hpMax').textContent = mx;
+  document.getElementById('hpTemp').textContent = S.temp;
+  document.getElementById('downStatus').innerHTML = down ? '<span class="status down">DOWN</span>' : '';
+  document.getElementById('deathBox').style.display = down ? '' : 'none';
+  pips('dsS', S.ds.s, 3, '', i=>{ S.ds.s = (S.ds.s===i+1)?i:i+1; save(); render(); });
+  pips('dsF', S.ds.f, 3, 'f', i=>{ S.ds.f = (S.ds.f===i+1)?i:i+1; save(); render(); });
+  document.getElementById('skinRise').disabled = S.skinDead;
+  document.getElementById('useRing').disabled = S.res.ring<=0;
+  // corruption
+  document.getElementById('corNow').textContent = S.cor;
+  document.getElementById('corEB').textContent = '+'+ebBonus();
+  document.getElementById('corHP').textContent = '−'+S.cor;
+  document.getElementById('corMax').textContent = mx;
+  document.getElementById('corMeter').style.width = Math.min(100, S.cor/BASE_HP*100)+'%';
+  document.getElementById('corMeterTxt').textContent = `${S.cor} / ${BASE_HP} (max HP hits 0 at ${BASE_HP})`;
+  // skin
+  document.getElementById('skinNow').textContent = S.skinDead ? 0 : S.skin;
+  document.getElementById('skinBar').style.width = (S.skinDead?0:S.skin/SKIN_MAX*100)+'%';
+  document.getElementById('skinStatus').innerHTML = S.skinDead ? '<span class="status dead">DEAD</span>' : '<span class="status alive">ALIVE</span>';
+  document.getElementById('skinRevive').disabled = !S.skinDead;
+  document.getElementById('concBox').innerHTML = S.conc
+    ? `Concentrating: <b>${S.conc.name}</b> — ${S.conc.turns} turns left <button class="small" id="concTick">−1 turn</button> <button class="small" id="concEnd">End</button>`
+    : '<span class="muted">No concentration</span>';
+  if (S.conc){
+    document.getElementById('concTick').onclick = ()=>{ S.conc.turns--; if(S.conc.turns<=0){ log(`${S.conc.name} ends`); S.conc=null; } render(); };
+    document.getElementById('concEnd').onclick = ()=>{ log(`${S.conc.name} ends`); S.conc=null; render(); };
+  }
+  mountAbilities('attacks', attacks());
+  // resources
+  const rs = [`<div class="res"><span>Pact slots (3rd level, short rest)</span><div class="pips" id="pSlots"></div></div>`]
+    .concat(RESOURCES.map(([k,l,m])=>`<div class="res"><span>${l}${k==='shieldItem'&&S.stored?` <b>(stored ${S.stored})</b>`:''}</span>
+      <span class="row">${k==='luck'?`<button class="small" data-use="luck">Roll</button>`:''}${k==='hd'?`<button class="small" data-use="hd">Spend</button>`:''}${k==='robe'?`<button class="small" data-use="robe">Use</button>`:''}${k==='cunning'?`<button class="small" data-use="cunning">Use</button>`:''}<div class="pips" id="p_${k}"></div></span></div>`)).join('');
+  document.getElementById('resources').innerHTML = rs;
+  pips('pSlots', S.slots, 2, '', i=>{ S.slots = (S.slots===i+1)?i:i+1; save(); render(); });
+  RESOURCES.forEach(([k,,m])=> pips('p_'+k, S.res[k], m, '', i=>{ S.res[k] = (S.res[k]===i+1)?i:i+1; save(); render(); }));
+  document.querySelectorAll('[data-use]').forEach(b=> b.onclick = ()=> useAction(b.dataset.use));
+  // servants
+  document.getElementById('servants').innerHTML = S.servants.length
+    ? S.servants.map((s,i)=>`<div class="servant"><span><b>${esc(s.name)}</b> <span class="muted tiny">${s.size}</span></span><button class="small bad" data-rm="${i}">Remove</button></div>`).join('')
+    : '<div class="muted tiny">None yet.</div>';
+  document.querySelectorAll('[data-rm]').forEach(b=> b.onclick = ()=>{ if(confirm('Remove servant?')){ S.servants.splice(+b.dataset.rm,1); render(); } });
+  save();
+}
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function useAction(k){
+  if (k==='luck'){ if(useRes('luck','Luck')){ dmg('1d10',"Dark One's Own Luck"); render(); } }
+  if (k==='hd'){ if(useRes('hd','Hit Dice')){ healLeylin(Math.max(1,rollExpr('1d8+4').total),'Hit Die (1d8+4)'); } }
+  if (k==='robe'){ if(useRes('robe','Robe')){ S.temp = Math.max(S.temp,10); log('Armor of Agathys: 10 temp HP; melee attackers that hit you take 10 cold'); render(); } }
+  if (k==='cunning'){ if(S.slots>=2){toast('Slots already full');return;} if(useRes('cunning','Magical Cunning')){ S.slots++; log('Magical Cunning: regained 1 pact slot'); render(); } }
+}
+
+// ---------- static parts ----------
+document.getElementById('abil').innerHTML = ABILITIES.map(([n,s,m,p])=>
+  `<div class="stat" data-ab="${n}" data-m="${m}" data-sv="${p?m+PB:m}"><div class="k">${n}</div><div class="v">${fmt(m)}</div><div class="sv">${s} · <span class="${p?'prof':''}">save ${fmt(p?m+PB:m)}</span></div></div>`).join('');
+document.querySelectorAll('[data-ab]').forEach(el=> el.onclick = e=>{
+  const save = confirm(`Roll ${el.dataset.ab} SAVE?\n(Cancel = ability check)`);
+  d20(+(save?el.dataset.sv:el.dataset.m), `${el.dataset.ab} ${save?'save':'check'}`);
+});
+document.getElementById('skills').innerHTML = SKILLS.map(([n,b,p])=>
+  `<div class="skill ${p?'p':''}" data-sk="${n}" data-b="${b}"><span>${n}</span><span>${fmt(b)}</span></div>`).join('');
+document.querySelectorAll('[data-sk]').forEach(el=> el.onclick = ()=> d20(+el.dataset.b, el.dataset.sk));
+document.getElementById('initRoll').onclick = ()=> d20(2,'Initiative');
+mountAbilities('skinActions', SKIN_ACTIONS);
+
+// ---------- controls ----------
+const amt = () => Math.max(0, parseInt(document.getElementById('amt').value)||0);
+document.getElementById('dmgLeylin').onclick = ()=> damageLeylin(amt());
+document.getElementById('dmgSkin').onclick = ()=> damageSkin(amt());
+document.getElementById('healBtn').onclick = ()=> healLeylin(amt());
+document.getElementById('tempBtn').onclick = ()=>{ S.temp = amt(); log(`Temp HP set to ${S.temp}`); render(); };
+document.getElementById('blessing').onclick = ()=>{ S.temp = Math.max(S.temp, 11); log("Dark One's Blessing: 11 temp HP (doesn't stack)"); render(); };
+document.querySelectorAll('[data-cor]').forEach(b=> b.onclick = ()=> setCor(S.cor + +b.dataset.cor, '(manual)'));
+document.getElementById('corSetBtn').onclick = ()=>{ const v = document.getElementById('corSet').value; if(v!=='') setCor(+v,'(set)'); };
+document.getElementById('skinHeal').onclick = ()=> healSkin(amt());
+document.getElementById('skinRevive').onclick = ()=>{ if(confirm('Revive the Second Skin? Requires a short rest plus nutrients and water.')){ S.skinDead=false; S.skin=SKIN_MAX; log('Second Skin revived at 20 HP'); render(); } };
+document.getElementById('rollDeath').onclick = ()=>{
+  const {nat} = d20(0,'Death save','a');
+  if (nat===20){ S.hp=1; S.ds={s:0,f:0}; log('<b class="crit">Nat 20 — back up with 1 HP!</b>'); }
+  else if (nat===1){ S.ds.f=Math.min(3,S.ds.f+2); }
+  else if (nat>=10){ S.ds.s=Math.min(3,S.ds.s+1); } else { S.ds.f=Math.min(3,S.ds.f+1); }
+  if (S.ds.s>=3){ log('<b>Stable.</b>'); toast('Stable'); }
+  if (S.ds.f>=3){ log('<b class="fail">Three failures — dead.</b>'); toast('Dead...'); }
+  render();
+};
+document.getElementById('skinRise').onclick = ()=>{
+  if (S.skinDead) return;
+  if (!confirm('Spend your action and the Second Skin to get up with 1 HP?')) return;
+  S.hp = 1; S.ds = {s:0,f:0}; S.skinDead = true; S.skin = 0; S.conc = null;
+  log('<b class="crit">Rise:</b> Second Skin consumed — Leylin stands with 1 HP'); render();
+};
+document.getElementById('shortRest').onclick = ()=>{
+  if (!confirm('Short rest: pact slots refill. Spend hit dice in Resources.')) return;
+  S.slots = 2; S.conc = null;
+  if (S.skinDead && confirm('Revive the Second Skin? (needs nutrients and water)')){ S.skinDead=false; S.skin=SKIN_MAX; log('Second Skin revived'); }
+  log('<b>Short rest</b>'); render();
+};
+document.getElementById('longRest').onclick = ()=>{
+  if (!confirm('Long rest: full HP, slots and all daily uses back, regain 3 hit dice. Corruption stays.')) return;
+  const hd = Math.min(6, S.res.hd + 3);
+  RESOURCES.forEach(([k,,m])=> S.res[k]=m); S.res.hd = hd;
+  S.hp = maxHP(); S.temp = 0; S.slots = 2; S.ds = {s:0,f:0}; S.conc = null; S.stored = null;
+  if (S.skinDead && confirm('Revive the Second Skin? (needs nutrients and water)')){ S.skinDead=false; }
+  if (!S.skinDead) S.skin = SKIN_MAX;
+  log('<b>Long rest</b>'); render();
+};
+document.getElementById('customRollBtn').onclick = ()=>{
+  const v = document.getElementById('customRoll').value.trim(); if(!v) return;
+  if (/^d20/i.test(v)){ d20(parseInt(v.replace(/^d20/i,''))||0, v); } else dmg(v, v);
+};
+document.getElementById('customRoll').onkeydown = e=>{ if(e.key==='Enter') document.getElementById('customRollBtn').click(); };
+document.getElementById('clearLog').onclick = ()=>{ S.log=[]; save(); renderLog(); };
+const notes = document.getElementById('notes');
+notes.value = S.notes; notes.oninput = ()=>{ S.notes = notes.value; save(); };
+document.getElementById('exportBtn').onclick = ()=>{
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+  a.download = `leylin-${new Date().toISOString().slice(0,10)}.json`; a.click();
+};
+document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
+document.getElementById('importFile').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(t=>{ try{ S = Object.assign(structuredClone(DEFAULT), JSON.parse(t)); notes.value=S.notes; render(); renderLog(); toast('Imported'); }catch(err){ toast('Bad file'); } });
+};
+document.getElementById('resetBtn').onclick = ()=>{ if(confirm('Reset everything to the starting sheet?')){ S = structuredClone(DEFAULT); notes.value=''; render(); renderLog(); } };
+
+render(); renderLog();
+</script>
+</body>
+</html>
